@@ -1,0 +1,48 @@
+sudo chmod 666 /var/run/docker.sock
+[sudo] password for abdo: 
+
+---------------------------------------------------------------------------------------------------------
+
+
+mkdir -p data/raw_data data/user_totals data/product_totals
+chmod -R 777 data
+
+docker exec -it spark-master bash -lc "
+mkdir -p /tmp/.ivy2/cache /tmp/.ivy2/jars && \
+chmod -R 777 /tmp/.ivy2
+
+docker exec -it spark-master /opt/spark/bin/spark-submit \
+ --master spark://spark-master:7077 \
+ --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.4.4 \
+ /opt/spark/scripts/spark_streaming.py
+
+
+
+docker exec -it spark-master bash -lc "rm -rf /tmp/spark_checkpoints"   لو عاوز تمسح اي  حاجه قديمه 
+
+docker exec -it spark-master bash
+
+ls /tmp/stream_output
+ls /tmp/stream_output/raw_data
+ls /tmp/stream_output/user_totals
+ls /tmp/stream_output/product_totals
+
+docker cp spark-master:/tmp/stream_output/raw_data.csv ./data/raw_data.csv
+docker cp spark-master:/tmp/stream_output/user_totals.csv ./data/user_totals.csv
+docker cp spark-master:/tmp/stream_output/product_totals.csv ./data/product_totals.csv
+
+docker exec -it spark-master bash -lc "rm -rf /tmp/stream_output"
+
+ -----------------------------------------------------------------------------------------------
+
+
+docker exec -it kafka bash
+kafka-topics --create \
+  --topic user_activity \
+  --bootstrap-server kafka:9092 \
+  --partitions 1 \
+  --replication-factor 1
+
+  docker exec -it kafka-producer python /app/kafka_producer.py
+
+--------------------------------------------------------------------------------------
